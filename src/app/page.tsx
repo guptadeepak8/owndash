@@ -1,69 +1,111 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import React, { useState } from "react";
+import dynamic from "next/dynamic";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { KpiCard } from "@/components/dashboard/KpiCard";
+import { SecondaryMetricsBar } from "@/components/dashboard/SecondaryMetricsBar";
+import { RecentActivityCard } from "@/components/dashboard/RecentActivityCard";
+import { Card } from "@/components/ui/Card";
+import { ANALYTICS_BY_RANGE } from "@/data/seed";
+import { cn } from "@/lib/format";
+import type { DateRange } from "@/types";
+
+const ChartSkeleton = () => (
+  <Card>
+    <div className="mb-4 h-4 w-32 rounded bg-[#F3F4F6]" />
+    <div className="h-64 w-full rounded bg-[#F9FAFB]" />
+  </Card>
+);
+
+const RevenueChart = dynamic(() => import("@/components/dashboard/RevenueChart"), {
+  ssr: false,
+  loading: ChartSkeleton,
+});
+
+const MrrMovementChart = dynamic(
+  () => import("@/components/dashboard/MrrMovementChart"),
+  {
+    ssr: false,
+    loading: ChartSkeleton,
+  }
+);
+
+const PlanChart = dynamic(() => import("@/components/dashboard/PlanChart"), {
+  ssr: false,
+  loading: ChartSkeleton,
+});
+
+const RANGES: Array<{ value: DateRange; label: string }> = [
+  { value: "7d", label: "7d" },
+  { value: "30d", label: "30d" },
+  { value: "90d", label: "90d" },
+];
+
+export default function OverviewPage() {
+  const [range, setRange] = useState<DateRange>("30d");
+  const analytics = ANALYTICS_BY_RANGE[range];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <div className="space-y-5">
+      <PageHeader
+        title="Overview"
+        actions={
+          <div
+            className="inline-flex rounded-md border border-[#E5E7EB] bg-white p-0.5"
+            role="group"
+            aria-label="Date range"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            {RANGES.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setRange(option.value)}
+                className={cn(
+                  "rounded px-3 py-1 text-xs font-medium transition-colors cursor-pointer tabular-nums",
+                  range === option.value
+                    ? "bg-[#111827] text-white"
+                    : "text-[#6B7280] hover:text-[#111827]"
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {analytics.kpis.map((metric) => (
+          <KpiCard key={metric.label} metric={metric} />
+        ))}
+      </div>
+
+      <SecondaryMetricsBar metrics={analytics.secondaryMetrics} />
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          <RevenueChart
+            data={analytics.revenueSeries}
+            netDelta={analytics.netMrrDelta}
+          />
         </div>
-      </main>
+        <div className="lg:col-span-2">
+          <MrrMovementChart
+            data={analytics.mrrMovement}
+            netDelta={analytics.netMrrDelta}
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <div className="lg:col-span-2">
+          <PlanChart data={analytics.planBreakdown} />
+        </div>
+        <div className="lg:col-span-3">
+          <RecentActivityCard events={analytics.recentEvents} />
+        </div>
+      </div>
     </div>
   );
 }
